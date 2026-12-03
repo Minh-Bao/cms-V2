@@ -1,55 +1,53 @@
-.PHONY: help ps fresh build start stop destroy tests tests-html migrate \
-	migrate-fresh migrate-tests-fresh install-xdebug create-env
+.PHONY: help ps fresh build install assets start stop destroy tests tests-html migrate \
+	migrate-fresh migrate-tests-fresh create-env
 
-CONTAINER_PHP=cms_v2-laravel.test-1
-VOLUME_DATABASE=cms_v2-mysql-1
-VOLUME_DATABASE_TESTING=db-testing-data
+COMPOSE=docker compose
+APP_SERVICE=laravel.test
 
 help: ## Print help.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 ps: ## Show containers.
-	@docker compose ps
+	@$(COMPOSE) ps
 
-fresh: stop destroy build start ## Destroy & recreate all containers.
+fresh: destroy start ## Destroy volumes and recreate all containers.
 
 build: create-env ## Build all containers.
-	@docker compose build --no-cache
+	@$(COMPOSE) build
 
-start: create-env ## Start all containers.
-	@docker compose up --force-recreate -d
-
-stop: create-env ## Stop all containers.
-	@docker compose down
-
-destroy: create-env stop ## Destroy all containers.
-	@docker compose down
-	@if [ "$(shell docker volume ls --filter name=${VOLUME_DATABASE} --format {{.Name}})" ]; then \
-		docker volume rm ${VOLUME_DATABASE}; \
+install: build ## Install PHP and Node dependencies in the app container.
+	@$(COMPOSE) run --rm --no-deps $(APP_SERVICE) composer install --no-interaction --prefer-dist
+	@$(COMPOSE) run --rm --no-deps $(APP_SERVICE) npm ci
+	@if grep -Eq '^APP_KEY=[[:space:]]*$$' .env; then \
+		$(COMPOSE) run --rm --no-deps $(APP_SERVICE) php artisan key:generate; \
 	fi
 
-	@if [ "$(shell docker volume ls --filter name=${VOLUME_DATABASE_TESTING} --format {{.Name}})" ]; then \
-		docker volume rm ${VOLUME_DATABASE_TESTING}; \
-	fi
+assets: install ## Build frontend assets for production.
+	@$(COMPOSE) run --rm --no-deps $(APP_SERVICE) npm run production
+
+start: install ## Install dependencies and start all containers.
+	@$(COMPOSE) up -d
+
+stop: ## Stop containers and preserve database volumes.
+	@$(COMPOSE) down
+
+destroy: ## Stop containers and remove their volumes.
+	@$(COMPOSE) down --volumes --remove-orphans
 
 tests: ## Run all tests.
-	docker exec ${CONTAINER_PHP} ./vendor/bin/phpunit
+	$(COMPOSE) exec -T $(APP_SERVICE) ./vendor/bin/phpunit
 
 tests-html: ## Run tests + generate coverage.
-	docker exec ${CONTAINER_PHP} php -d zend_extension=xdebug.so -d xdebug.mode=coverage ./vendor/bin/phpunit --coverage-html reports
+	$(COMPOSE) exec -T $(APP_SERVICE) php -d zend_extension=xdebug.so -d xdebug.mode=coverage ./vendor/bin/phpunit --coverage-html reports
 
 migrate: ## Run migration files.
-	docker exec ${CONTAINER_PHP} php artisan migrate
+	$(COMPOSE) exec -T $(APP_SERVICE) php artisan migrate
 
 migrate-fresh: ## Clear database and run all migrations.
-	docker exec ${CONTAINER_PHP} php artisan migrate:fresh
+	$(COMPOSE) exec -T $(APP_SERVICE) php artisan migrate:fresh
 
 migrate-tests-fresh: ## Clear database and run all migrations.
-	docker exec ${CONTAINER_PHP} php artisan --env=testing migrate:fresh
-
-install-xdebug: ## Install xdebug locally.
-	docker exec ${CONTAINER_PHP} pecl install xdebug
-	docker exec ${CONTAINER_PHP} /usr/local/bin/docker-php-ext-enable xdebug.so
+	$(COMPOSE) exec -T $(APP_SERVICE) php artisan --env=testing migrate:fresh
 
 create-env: ## Copy .env.example to .env
 	@if [ ! -f ".env" ]; then \

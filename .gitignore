@@ -4,7 +4,15 @@
 /public/plugins
 /public/js/instafeed-main.js
 /public/js/instafeed-small.js
-/storage
+/storage/*
+!/storage/framework/
+/storage/framework/*
+!/storage/framework/cache/
+!/storage/framework/sessions/
+!/storage/framework/testing/
+!/storage/framework/views/
+/storage/framework/cache/*
+!/storage/framework/cache/data/
 /vendor
 .env
 .env.backup

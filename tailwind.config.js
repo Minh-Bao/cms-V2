@@ -6,13 +6,13 @@ const colors = require('tailwindcss/colors')
 const defaultTheme = require('tailwindcss/defaultTheme')
 
 module.exports = {
-    purge: [
+    content: [
         './storage/framework/views/*.php',
         './resources/**/*.blade.php',
         './resources/**/*.js',
         './resources/**/*.vue',
     ],
-    darkMode: false, // or 'media' or 'class'
+    darkMode: 'media',
     theme: {
         
         extend: {
@@ -37,9 +37,13 @@ module.exports = {
         extend: {},
     },
     plugins: [
-        require( '@tailwindcss/ui'),
-        require( '@tailwindcss/aspect-ratio'),
-        require('tailwindcss-textshadow'),
+        plugin(({ addUtilities }) => {
+            addUtilities({
+                '.text-shadow-lg': {
+                    textShadow: '3px 3px 6px rgba(0, 0, 0, 0.26), 0 0 5px rgba(15, 3, 86, 0.22)',
+                },
+            })
+        }),
         require('@tailwindcss/forms'),
     ],
     important: true,

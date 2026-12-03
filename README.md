@@ -4,34 +4,42 @@ Use of of repository design pattern
 Replace Laravel/ui by fortify  
 Use of Tall stack  
 
-# Start the project
-- clone the project from this repo  
-```bash
-git clone "https://github.com/Minh-Bao/cms-V2.git"
-```
-- Install the Vendor  
-```bash
-composer install
-```
-- Install module nodes  
-```bash
-npm install
-```
-- Launch in local env  
-```bash
-php artisan serve
-```
-- Migrate database   
-```bash
-php artisan migrate
-```
-- Then create an account on register page and start create pages  
+## Start with Docker or Sail
 
-- When modifiy JS or CSS file then rebuild assets 
+The Compose setup uses the PHP 8.0 runtime in `docker/8.0` and starts MySQL,
+Redis, and MailHog. Docker Compose v2 is required.
+
 ```bash
-npm run developement
+make install
+make start
+make migrate
 ```
- 
+
+The application is available at <http://localhost:8000>. phpMyAdmin is at
+<http://localhost:8081> and the MailHog dashboard is at
+<http://localhost:8025>. `make install` builds the PHP image, installs Composer
+and npm dependencies, and generates an application key if `.env` has none.
+
+Useful commands:
+
+```bash
+make assets  # Build production CSS and JavaScript
+make tests   # Run PHPUnit in the app container
+make stop    # Stop containers and retain database volumes
+make destroy # Remove containers and database/Redis volumes
+```
+
+To run Artisan directly, use `docker compose exec laravel.test php artisan`.
+The Sail wrapper can also be used after `make install`, for example
+`./vendor/bin/sail artisan migrate`.
+
+For local development without Docker, install Composer and npm dependencies
+with `composer install` and `npm ci`, then run `php artisan serve` and
+`npm run development`. The database and mail host values in `.env` are set up
+for Docker; change `DB_HOST` to `127.0.0.1` when using a local MySQL server.
+
+After changing JavaScript or Sass sources, run `npm run development` while
+using local Node.js, or `make assets` when using Docker.
 
 ## Edition rules 
 - All method and variable in camelCase  
